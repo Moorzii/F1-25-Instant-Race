@@ -272,6 +272,9 @@ language either.
 - Release the weekend-structure list entries after handing them to the service (Swofty's direct start does this); currently a small leak per launch.
 
 ## Launcher updates checked
+- **1 Dec: up to 1.10.91.** No binding changes, none of ours missing. Most releases are other games (Overcooked 2)
+  and creator tools. Possibly relevant: 1.10.62 keeps a session's content ids consistent (a race start could crash
+  looking up a team record when a saved career had reserved the ids); 1.10.86 adds `swofty::addons::on(id)`.
 - **25 Nov: up to 1.10.53** (Brad on 1.10.44). No binding changes. Nothing that touches Grand Prix setup, track data
   or the session flow Instant Race uses. 1.10.45 names the track worlds an unload waits on (the 2011 freeze), and Send
   Logs keeps crash reports and dumps. 1.10.53 explains "a crash as a session ends" in Send Logs and logs the model part
@@ -342,6 +345,12 @@ language either.
   weekend of the season out from the component's current weekend options (comp vtable +0x280); a weekend still on
   session 0 and unfinished gets a full replace (sessions destroyed, Weekend::start runs); one past session 0 keeps its
   started sessions.
+- **Swofty report 29 Nov (another player, Instant Race 1.0.8, launcher 1.10.77):** era cs_f1_2022 (an installed season
+  pack), Brazil, 15 laps. Our BuildSessionSettings (read after the game's build) got **session id 0, ruleset 16**: not a
+  race session at all, so the 1.0.7 ruleset check (ids 15..17 only) and the lap count did not apply. Crash right after:
+  reading 0x8 at F1_25.exe+0x1210d84 (near Game_GridSetup_SetupStartingGrid at +0x1210160). The bot's excerpt starts
+  at "Grand Prix weekend built", so the weekend lines (sessions before/after the build, relayout) are missing; asked
+  for them. The 25 Nov report it also sent is the 1.0.7 qualifying case fixed in 1.0.8.
 - **Racingfox never plays Time Trial (25 Nov):** so a stale Time Trial ruleset (2) is ruled out. Left: a ruleset that
   is fine at our build and changes before the race is created (1.0.7 corrects it and logs "Race session ruleset changed
   to ..."), a different SessionSettings copy than the one our wrap sees, or the mode allocation failing. If he crashes
