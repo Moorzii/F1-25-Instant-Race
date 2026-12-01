@@ -360,6 +360,11 @@ language either.
   Prix save past round 1 fits (weekend index >= 1 on our one-round season). Fix in `next` (as1 test): before the game's
   build, during a launch, ask the active season the same way, point its weekend index at the weekend this launch built
   (or its only weekend) and the session index at 0 when out of range; log both.
+- **as1 (1 Dec 03:35-03:48, Brad):** a Grand Prix championship raced to round 2, then F7: the active season had 24
+  weekends, index 1 = the weekend this launch built (our build reuses the current round), session index 0 of 1 (15),
+  so nothing needed correcting; race normal, quit in 5 s. The report's out-of-range case did not reproduce here (its
+  active season was not the one our chain found, or its list was shorter). Shipped as 1.0.9 anyway: the check is
+  harmless when everything matches and its log lines will show the failing case if it happens again.
 - **Racingfox never plays Time Trial (25 Nov):** so a stale Time Trial ruleset (2) is ruled out. Left: a ruleset that
   is fine at our build and changes before the race is created (1.0.7 corrects it and logs "Race session ruleset changed
   to ..."), a different SessionSettings copy than the one our wrap sees, or the mode allocation failing. If he crashes
