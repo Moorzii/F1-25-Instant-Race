@@ -351,6 +351,15 @@ language either.
   reading 0x8 at F1_25.exe+0x1210d84 (near Game_GridSetup_SetupStartingGrid at +0x1210160). The bot's excerpt starts
   at "Grand Prix weekend built", so the weekend lines (sessions before/after the build, relayout) are missing; asked
   for them. The 25 Nov report it also sent is the 1.0.7 qualifying case fixed in 1.0.8.
+- **Bot on the 29 Nov report (1 Dec):** full lines: weekend before and after the build was 1 session (15), no relayout,
+  session[0] 15 at load, yet BuildSessionSettings got session id 0, ruleset 16. Game_ChampionshipGameMode_BuildSessionSettings
+  (0x1407b7bd0): host = [mode+0x1438], vcall +0x88 on host+0x1030 returns the active Season (weekends +0x288..+0x290,
+  index +0x2a0); then weekend sessions +0x220, index +0x238 (stride 0xa0); copies session id (+8) and ruleset
+  (byte +0xc) into the settings. It bails and leaves the settings untouched (id 0, stale ruleset) when the season is
+  null, the weekend index is past the end, the weekend/sessions are null, or the session index is past the end. A Grand
+  Prix save past round 1 fits (weekend index >= 1 on our one-round season). Fix in `next` (as1 test): before the game's
+  build, during a launch, ask the active season the same way, point its weekend index at the weekend this launch built
+  (or its only weekend) and the session index at 0 when out of range; log both.
 - **Racingfox never plays Time Trial (25 Nov):** so a stale Time Trial ruleset (2) is ruled out. Left: a ruleset that
   is fine at our build and changes before the race is created (1.0.7 corrects it and logs "Race session ruleset changed
   to ..."), a different SessionSettings copy than the one our wrap sees, or the mode allocation failing. If he crashes

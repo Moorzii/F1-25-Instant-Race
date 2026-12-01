@@ -306,6 +306,9 @@ std::atomic<int> g_launch_no{0};
 std::atomic<int> g_bss_calls{0}, g_bss_race{0}, g_bss_idle_logged{0};
 // The race's SessionSettings from our launch's BuildSessionSettings, watched until the session goes live (ruleset check).
 std::atomic<uint8_t *> g_race_settings{nullptr};
+// The weekend this launch built (the one Instant Race checked and laid out), for the active season check.
+std::atomic<uint8_t *> g_launch_weekend{nullptr};
+void check_active_weekend(uint8_t *mode);
 // SessionSettings +0 is the ruleset. The game makes the race's mode object only for rulesets 1 and 4..15 (Swofty bot,
 // 24 Nov); a normal Grand Prix race writes 1 (rs1, 24 Nov).
 bool race_ruleset_ok(unsigned rs) { return rs == 1 || (rs >= 4 && rs <= 15); }
@@ -860,6 +863,7 @@ uint64_t hook_build_settings(void *mode, uint8_t *settings) {
             trk == g_launch_tracks.load())
             ensure_track_data_set(static_cast<uint8_t *>(mode), trk, lst);
     }
+    if (g_stage.load() != static_cast<int>(LaunchStage::idle) && mode) check_active_weekend(static_cast<uint8_t *>(mode));
     uint64_t r = orig_build_settings ? orig_build_settings(mode, settings) : 0;
     int st = g_stage.load();
     {
@@ -1499,6 +1503,61 @@ std::string weekend_session_ids(uint8_t *wk) {
         out += std::to_string(id);
     }
     return out;
+}
+
+// BuildSessionSettings does not use the chain current_weekend() reads. It asks the mode's host ([mode+0x1438]) for the
+// active season (vcall +0x88 on host+0x1030), takes weekends[season+0x2a0] and that weekend's sessions[+0x238], and
+// copies the session's id (+8) and ruleset (+0xc) into the settings. If either index is out of range it leaves the
+// settings untouched (session id 0, a stale ruleset) and the game crashes setting up the grid (Swofty report 29 Nov,
+// 1.0.8: session id 0, ruleset 16, F1_25.exe+0x1210d84). A Grand Prix save past round 1 leaves the weekend index past
+// the end of our one-round season. Point both indices at the race this launch built before the game's build.
+void check_active_weekend(uint8_t *mode) {
+    static std::atomic<int> logged{0};
+    const bool chatty = logged.fetch_add(1) < 6;
+    uint8_t *host = nullptr;
+    void **vt = nullptr;
+    if (!rd(mode, 0x1438, host) || !host || !rd(host + 0x1030, 0, vt) || !vt || !swofty::mem::readable(vt, 0x90) ||
+        !vt[0x88 / 8]) {
+        if (chatty) ilog("[instant-race] active season: host not readable (host %p)", (void *)host);
+        return;
+    }
+    auto *season = reinterpret_cast<uint8_t *(*)(void *)>(vt[0x88 / 8])(host + 0x1030);
+    uint8_t **wb = nullptr, **we = nullptr;
+    uint32_t wi = 0;
+    if (!season || !rd(season, 0x288, wb) || !rd(season, 0x290, we) || !rd(season, 0x2a0, wi) || !wb || we < wb ||
+        !swofty::mem::readable(season, 0x2a4)) {
+        if (chatty) ilog("[instant-race] active season %p: not readable", (void *)season);
+        return;
+    }
+    const size_t n = size_t(we - wb);
+    uint8_t *ours = g_launch_weekend.load();
+    long k = -1;
+    for (size_t i = 0; i < n && i < 64; ++i) {
+        uint8_t *w = nullptr;
+        if (rd(wb, i * 8, w) && w == ours) { k = long(i); break; }
+    }
+    long want = k >= 0 ? k : (wi >= n && n == 1 ? 0 : -1);
+    if (want >= 0 && uint32_t(want) != wi) {
+        ilog("[instant-race] Active season %p: weekend index %u of %zu weekend(s) -> %ld (%s)", (void *)season, wi, n,
+             want, k >= 0 ? "the weekend this launch built" : "its only weekend");
+        *reinterpret_cast<uint32_t *>(season + 0x2a0) = uint32_t(want);
+        wi = uint32_t(want);
+    } else if (chatty) {
+        ilog("[instant-race] Active season %p: weekend index %u of %zu weekend(s)%s", (void *)season, wi, n,
+             k >= 0 ? " (the weekend this launch built)" : ours ? " - NOT the weekend this launch built" : "");
+    }
+    uint8_t *wk = nullptr;
+    if (wi >= n || !rd(wb, size_t(wi) * 8, wk) || !wk || !swofty::mem::readable(wk, WK_CURRENT + 4)) return;
+    const size_t ns = weekend_session_count(wk);
+    uint32_t &si = *reinterpret_cast<uint32_t *>(wk + WK_CURRENT);
+    if (ns && si >= ns) {
+        ilog("[instant-race] Active weekend %p: session index %u of %zu -> 0 (ids %s)", (void *)wk, si, ns,
+             weekend_session_ids(wk).c_str());
+        si = 0;
+    } else if (chatty) {
+        ilog("[instant-race] Active weekend %p: session index %u of %zu (ids %s)", (void *)wk, si, ns,
+             weekend_session_ids(wk).c_str());
+    }
 }
 
 bool weekend_is_one_race(uint8_t *wk) {
@@ -2272,6 +2331,7 @@ bool build_grand_prix_weekend(const RaceConfig &cfg) {
         }
     }
 
+    g_launch_weekend.store(wk);
     log_save_slots(e);
     ilog("[instant-race] Grand Prix weekend built: era=%s, track=%s, team=%s, driver=%s, laps=%.0f",
          cfg.era_id.c_str(), cfg.track_id.c_str(), cfg.team_id.c_str(), cfg.driver_id.c_str(), cfg.laps);
