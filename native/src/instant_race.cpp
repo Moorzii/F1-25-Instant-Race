@@ -548,6 +548,11 @@ std::vector<EraInfo> get_installed_eras() {
         bool stock = false;
         for (const char *p : {"f1_", "f2_", "f3_", "career_", "classic", "f1cg_", "swp_"})
             if (id.rfind(p, 0) == 0) stock = true;
+        // An addon season can also name its Grand Prix list f1_<year>_gp (Swofty's F1 1990 box: f1_1990_gp). The
+        // game's own f1_ lists never end in _gp.
+        const bool gp_box = id.size() == 10 && id.rfind("f1_", 0) == 0 && id.compare(7, 3, "_gp") == 0 &&
+                            std::all_of(id.begin() + 3, id.begin() + 7, [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; });
+        if (gp_box) stock = false;
         if (stock || (id.size() > 3 && id.compare(id.size() - 3, 3, "_tt") == 0)) continue;
         int yr = 0;
         for (size_t k = 0; k + 4 <= id.size() && !yr; ++k) {
@@ -572,6 +577,8 @@ std::vector<EraInfo> get_installed_eras() {
             // Prefer the f1cg list for the menu (nicer team/driver names); the build maps it to sw_f1_<year>.
             std::string id = rows.count("f1cg_f1_" + ys) ? "f1cg_f1_" + ys : f.id;
             out.push_back({id, ys + " Swofty", rows[id]});
+        } else if (f.id.size() == 10 && f.id.rfind("f1_", 0) == 0 && f.id.compare(7, 3, "_gp") == 0) {
+            out.push_back({f.id, "F1 " + ys, rows[f.id]});
         } else {
             std::string tag = f.prefix;
             for (char &c : tag) c = char(std::toupper(static_cast<unsigned char>(c)));
