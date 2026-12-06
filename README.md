@@ -31,6 +31,9 @@ Needs Swofty Launcher 1.10.29 or newer: Instant Race uses only the launcher's ow
 - Game updates can stop the mod working until it's updated.
 
 ## Changelog
+**1.0.10**
+- **F1 1990:** Swofty's F1 1990 season now shows up in the era list, with all 13 teams.
+
 **1.0.9**
 - **Crash after a Grand Prix championship past round 1:** in some cases the game set up an Instant Race from the wrong round and crashed while building the grid. Instant Race now makes sure the game sets up the race it built.
 

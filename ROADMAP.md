@@ -272,6 +272,9 @@ language either.
 - Release the weekend-structure list entries after handing them to the service (Swofty's direct start does this); currently a small leak per launch.
 
 ## Launcher updates checked
+- **6 Dec: up to 1.10.114** (Brad on 1.10.114). No binding changes, none of ours missing. 1.10.99: F7/F8 switch the
+  Base/Addon tabs on the Grand Prix track select (Instant Race only opens on the main menu). 1.10.108: direct Grand
+  Prix starts fail cleanly on unknown entrant lists. 1.10.109+: F1 1990 (swofty.f1-1990).
 - **1 Dec: up to 1.10.91.** No binding changes, none of ours missing. Most releases are other games (Overcooked 2)
   and creator tools. Possibly relevant: 1.10.62 keeps a session's content ids consistent (a race start could crash
   looking up a team record when a saved career had reserved the ids); 1.10.86 adds `swofty::addons::on(id)`.
@@ -365,6 +368,11 @@ language either.
   so nothing needed correcting; race normal, quit in 5 s. The report's out-of-range case did not reproduce here (its
   active season was not the one our chain found, or its list was shorter). Shipped as 1.0.9 anyway: the check is
   harmless when everything matches and its log lines will show the failing case if it happens again.
+- **F1 1990 (6 Dec):** Swofty's F1 1990 adds the Grand Prix list `f1_1990_gp` (swofty_f1, scenario statId 90, own
+  f1_1990 track data set and compound class); the catch-all skipped every `f1_` list. Now an `f1_<year>_gp` list counts
+  as an addon season, labelled "F1 <year>". Tested (f90): Benetton at Spa, list stat 147, track data season 8 (46
+  tracks), 24 racers in order. Its first launch on the 1990 profile hit the 1.0.7 guard (no weekend: "0 session(s)"),
+  Brad started a normal Grand Prix, then it worked: the first real-world check of that guard. Shipped in 1.0.10.
 - **Racingfox never plays Time Trial (25 Nov):** so a stale Time Trial ruleset (2) is ruled out. Left: a ruleset that
   is fine at our build and changes before the race is created (1.0.7 corrects it and logs "Race session ruleset changed
   to ..."), a different SessionSettings copy than the one our wrap sees, or the mode allocation failing. If he crashes
