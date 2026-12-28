@@ -73,6 +73,9 @@ option's vtable +0x18, as our code does. ai1 test: slider in the menu, follows t
 after the weekend build, put back at the main menu. Night: Dromodf's addon sets `allow_night_start` on 22 tracks,
 probably the +0x29d flag our Night check reads (to confirm in the ai1 log). JustNoamL's "Higher AI Difficulty" raises
 the slider to 125.
+**ai1 (28 Dec 23:40):** `ai_strength` is in the store (index 292, no listed values) but reads -1 at the main menu, so ai1
+hid the slider. -1 looks like the game's "nothing chosen, use the default at +0xc0" (Swofty notes: index == count-1).
+ai2 shows the slider anyway and logs the level at the menu, after the weekend build and in the race.
 **Next up for 1.0.11 (decided 24 Dec):** a difficulty picker in the menu, default "your Grand Prix setting". No surprise
 difficulty. First step: read Roan's "Adjustable AI Difficulty mid session" addon (it turns on the game's own dynamic AI
 slider through the database) for the setting's name. Also test Night with Dromodf's "Night Lighting - All Tracks".

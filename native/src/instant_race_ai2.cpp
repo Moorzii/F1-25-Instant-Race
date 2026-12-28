@@ -1303,6 +1303,7 @@ void choose_race_session() {
 
 bool build_grand_prix_weekend(const RaceConfig &cfg);
 void apply_ai_difficulty(int want);
+void log_ai_difficulty(const char *when);
 void ai_menu_tick();
 
 extern "C" uint32_t __fastcall on_flow_link_check(uint8_t *state, uint32_t link) {
@@ -1339,6 +1340,7 @@ extern "C" uint32_t __fastcall on_flow_link_check(uint8_t *state, uint32_t link)
             }
             // Set only once the build has succeeded: a stopped launch must not change the player's setting.
             if (build_grand_prix_weekend(cfg_copy)) {
+                log_ai_difficulty("after the weekend build");
                 if (cfg_copy.ai_custom) apply_ai_difficulty(int(std::lround(cfg_copy.ai_difficulty)));
                 else ilog("[instant-race] AI difficulty: the player's Grand Prix setting");
                 g_stage.store(static_cast<int>(LaunchStage::leave_frontend));
@@ -2409,6 +2411,7 @@ void on_flow_frame(double, void *) {
         if (at && g_launch_no.load() > 0 && g_grid_snaps < 4 && GetTickCount64() - at >= kSnapAt[g_grid_snaps]) {
             ++g_grid_snaps;
             log_grid_snapshot(g_grid_snaps);
+            log_ai_difficulty("in the race");
         }
     }
     int st = g_stage.load();
@@ -2439,8 +2442,12 @@ void on_flow_frame(double, void *) {
 // its index is the level itself; the game's own Game_OptionsStore_SetAiStrength writes it the same way). We set it before
 // the weekend is built and put the player's own value back at the main menu (not when the session ends: a restarted
 // race has to keep the chosen level). All of it runs on the game's flow thread; the menu only sees g_ai_now.
-int g_ai_saved_index = -1;              // the player's own level while ours is set, else -1
-std::atomic<int> g_ai_now{-1};          // the player's own level, read at the main menu (-1 = not readable)
+// The getter returns -1 when no level is chosen (the store then uses the option's default at +0xc0). That is the normal
+// answer at the main menu, where no Grand Prix is loaded (ai1, 28 Dec), so -1 is a value to put back like any other.
+bool g_ai_changed = false;              // our level is in the store
+int g_ai_saved_index = -1;              // what was there before (can be -1: nothing chosen)
+std::atomic<bool> g_ai_found{false};    // the option exists: show the slider
+std::atomic<int> g_ai_now{-1};          // the player's own level when the store has one, else -1
 
 bool ai_code_ptr(const void *p) {
     auto a = reinterpret_cast<uintptr_t>(p);
@@ -2498,25 +2505,32 @@ void *find_ai_difficulty_option() {
             ilog("[instant-race] AI difficulty: option %s found (store index %llu, %zu listed values, current %d)", nm,
                  (unsigned long long)idx, nvals, cur);
         }
-        if (cur >= 0 && cur <= 200) return opt;
+        if (cur >= -1 && cur <= 200) return opt;
     }
     return nullptr;
+}
+// Diagnostic: the level in the store and the option's own numbers (+0xb8..+0xc8: count/range, default at +0xc0).
+void log_ai_difficulty(const char *when) {
+    auto *o = static_cast<uint8_t *>(find_ai_difficulty_option());
+    if (!o || !swofty::mem::readable(o + 0xb0, 0x20)) { ilog("[instant-race] AI difficulty %s: not readable", when); return; }
+    auto *i = reinterpret_cast<int32_t *>(o + 0xb0);
+    ilog("[instant-race] AI difficulty %s: level %d (option +0xb0: %d %d | %d %d | %d %d | %d %d)", when, ai_get_index(o),
+         i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7]);
 }
 void apply_ai_difficulty(int want) {
     void *opt = find_ai_difficulty_option();
     if (!opt) { ilog("[instant-race] AI difficulty: option not found; the game's own setting is used"); return; }
     int before = ai_get_index(opt);
-    if (before < 0) return;
     if (!ai_set_index(opt, want)) { ilog("[instant-race] AI difficulty: option has no setter"); return; }
-    if (g_ai_saved_index < 0) g_ai_saved_index = before;
+    if (!g_ai_changed) { g_ai_changed = true; g_ai_saved_index = before; }
     ilog("[instant-race] AI difficulty: %d -> %d (now reads %d)", before, want, ai_get_index(opt));
 }
 void restore_ai_difficulty() {
-    if (g_ai_saved_index < 0) return;
+    if (!g_ai_changed) return;
     void *opt = find_ai_difficulty_option();
     if (!opt || !ai_set_index(opt, g_ai_saved_index)) return; // tried again on the next menu frame
-    ilog("[instant-race] AI difficulty put back to the player's %d (now reads %d)", g_ai_saved_index, ai_get_index(opt));
-    g_ai_saved_index = -1;
+    ilog("[instant-race] AI difficulty put back to %d (now reads %d)", g_ai_saved_index, ai_get_index(opt));
+    g_ai_changed = false;
 }
 // Main menu, no launch running: put the player's level back if ours is still set, else read it for the slider.
 void ai_menu_tick() {
@@ -2524,10 +2538,14 @@ void ai_menu_tick() {
     uint64_t now = GetTickCount64();
     if (now - last < 250) return;
     last = now;
-    if (g_ai_saved_index >= 0) { restore_ai_difficulty(); return; }
+    if (g_ai_changed) { restore_ai_difficulty(); return; }
     if (!g_menu_open) return;
     void *opt = find_ai_difficulty_option();
-    g_ai_now.store(opt ? ai_get_index(opt) : -1);
+    int level = opt ? ai_get_index(opt) : -1;
+    static int told = -2;
+    if (level != told) { told = level; log_ai_difficulty("at the menu"); }
+    g_ai_now.store(level);
+    g_ai_found.store(opt != nullptr);
 }
 
 void on_session_start(const SwoftyEvent *, void *) {
@@ -2594,7 +2612,7 @@ void trigger_launch() {
     g_last_fade_mask = ~0u;
     g_last_fade_state = ~0u;
     g_fade_log_count = 0;
-    ilog("[instant-race] v1.0.11-ai1 Launch triggered: era=%s track=%s team=%s driver=%s laps=%.0f weather=%s time=%s surprise=%d", g_cfg.era_id.c_str(), g_cfg.track_id.c_str(), g_cfg.team_id.c_str(), g_cfg.driver_id.c_str(), g_cfg.laps, g_cfg.weather.c_str(), time_of_day_label(g_cfg.time_of_day), g_cfg.surprise ? 1 : 0);
+    ilog("[instant-race] v1.0.11-ai2 Launch triggered: era=%s track=%s team=%s driver=%s laps=%.0f weather=%s time=%s surprise=%d", g_cfg.era_id.c_str(), g_cfg.track_id.c_str(), g_cfg.team_id.c_str(), g_cfg.driver_id.c_str(), g_cfg.laps, g_cfg.weather.c_str(), time_of_day_label(g_cfg.time_of_day), g_cfg.surprise ? 1 : 0);
     g_stage.store(static_cast<int>(LaunchStage::set_mode));
     swofty::overlay::ui::toast(g_ui_state, "Launching Instant Race at " + g_cfg.track_label + "...");
 }
@@ -2846,11 +2864,16 @@ void on_paint_overlay(swofty::overlay::Paint *paint, void *) {
     }
     // AI difficulty: follows the player's own Grand Prix setting until the slider is moved.
     const int ai_now = g_ai_now.load();
-    if (ai_now >= 0) {
-        if (!g_cfg.ai_custom) g_cfg.ai_difficulty = float(ai_now);
+    const bool ai_found = g_ai_found.load();
+    if (ai_found) {
+        if (!g_cfg.ai_custom && ai_now >= 0) g_cfg.ai_difficulty = float(ai_now);
+        char ai_fmt[48];
+        if (g_cfg.ai_custom) std::snprintf(ai_fmt, sizeof(ai_fmt), "%%.0f");
+        else if (ai_now >= 0) std::snprintf(ai_fmt, sizeof(ai_fmt), "%%.0f (your setting)");
+        else std::snprintf(ai_fmt, sizeof(ai_fmt), "Your setting");
         // 110 is the game's own top level; an addon that raises it shows here as a higher setting.
         if (ui::slider(u, {body.x + half_w + gap, y, half_w, slider_h}, "AI Difficulty", g_cfg.ai_difficulty, 0.0f,
-                       std::max(110.0f, float(ai_now)), g_cfg.ai_custom ? "%.0f" : "%.0f (your setting)")) {
+                       std::max(110.0f, float(ai_now)), ai_fmt)) {
             g_cfg.ai_difficulty = std::round(g_cfg.ai_difficulty);
             g_cfg.ai_custom = true;
         }
@@ -2871,7 +2894,7 @@ void on_paint_overlay(swofty::overlay::Paint *paint, void *) {
                 sync_distance_laps();
             }
         }
-        if (ai_now >= 0 && ui::button(u, {body.x + half_w + gap, y, half_w, u.u(36.0f)},
+        if (ai_found && ui::button(u, {body.x + half_w + gap, y, half_w, u.u(36.0f)},
                                       g_cfg.ai_custom ? "Use my Grand Prix difficulty" : "> Using my Grand Prix difficulty <"))
             g_cfg.ai_custom = false;
         y += u.u(36.0f) + gap * 1.3f;
@@ -2944,7 +2967,7 @@ SWOFTY_ON_LOAD {
     if (swofty::overlay::available()) {
         swofty::overlay::on_paint(&on_paint_overlay);
     }
-    swofty::log("[instant-race] v1.0.11-ai1 loaded! Press F7 on the main menu to open Instant Race.");
+    swofty::log("[instant-race] v1.0.11-ai2 loaded! Press F7 on the main menu to open Instant Race.");
 }
 
 SWOFTY_ADDON(init_plugin)
