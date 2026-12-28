@@ -67,6 +67,9 @@ Support the GP/TT packs (e.g. "F1 2015 GP/TT Addon") and Classic Seasons, not on
 - Then extend `get_installed_eras()` to accept those list names, and the build to resolve them.
 
 ## 3. AI difficulty slider
+**Next up for 1.0.11 (decided 24 Dec):** a difficulty picker in the menu, default "your Grand Prix setting". No surprise
+difficulty. First step: read Roan's "Adjustable AI Difficulty mid session" addon (it turns on the game's own dynamic AI
+slider through the database) for the setting's name. Also test Night with Dromodf's "Night Lighting - All Tracks".
 Bring the slider back once the game's 0-110 setting is found (Swofty's docs list it as unknown too).
 - Plan: a memory search in the mod. Snapshot every int32 equal to the player's current Grand Prix AI level, change it in the Grand Prix menu, keep the addresses that changed to the new value. Menu-only tests, no races.
 - Not in the options store under `ai_difficulty`, `ai_level`, `difficulty` or `aiDifficulty`, and not in the session settings dump.
@@ -272,6 +275,9 @@ language either.
 - Release the weekend-structure list entries after handing them to the service (Swofty's direct start does this); currently a small leak per launch.
 
 ## Launcher updates checked
+- **28 Dec: up to 1.13.65.** All bindings Instant Race uses are still there; only the notes of
+  Game_CustomSeason_RebuildFromRounds changed. Swofty's own notes still list the AI difficulty slider's application as
+  not located. SWOFTY seasons now also cover 2008 and 2009.
 - **6 Dec: up to 1.10.114** (Brad on 1.10.114). No binding changes, none of ours missing. 1.10.99: F7/F8 switch the
   Base/Addon tabs on the Grand Prix track select (Instant Race only opens on the main menu). 1.10.108: direct Grand
   Prix starts fail cleanly on unknown entrant lists. 1.10.109+: F1 1990 (swofty.f1-1990).
