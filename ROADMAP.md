@@ -67,6 +67,12 @@ Support the GP/TT packs (e.g. "F1 2015 GP/TT Addon") and Classic Seasons, not on
 - Then extend `get_installed_eras()` to accept those list names, and the build to resolve them.
 
 ## 3. AI difficulty slider
+**Found (28 Dec):** the option is `ai_strength` (options_system.options.game, folder difficulty_options; adaptive_ai is
+next to it). Earlier attempts used the wrong names. Game_OptionsStore_SetAiStrength (0x1430a0c10) writes it through the
+option's vtable +0x18, as our code does. ai1 test: slider in the menu, follows the player's own level until moved; set
+after the weekend build, put back at the main menu. Night: Dromodf's addon sets `allow_night_start` on 22 tracks,
+probably the +0x29d flag our Night check reads (to confirm in the ai1 log). JustNoamL's "Higher AI Difficulty" raises
+the slider to 125.
 **Next up for 1.0.11 (decided 24 Dec):** a difficulty picker in the menu, default "your Grand Prix setting". No surprise
 difficulty. First step: read Roan's "Adjustable AI Difficulty mid session" addon (it turns on the game's own dynamic AI
 slider through the database) for the setting's name. Also test Night with Dromodf's "Night Lighting - All Tracks".
