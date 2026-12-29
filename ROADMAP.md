@@ -76,6 +76,11 @@ the slider to 125.
 **ai1 (28 Dec 23:40):** `ai_strength` is in the store (index 292, no listed values) but reads -1 at the main menu, so ai1
 hid the slider. -1 looks like the game's "nothing chosen, use the default at +0xc0" (Swofty notes: index == count-1).
 ai2 shows the slider anyway and logs the level at the menu, after the weekend build and in the race.
+**Done (ai2, 29 Dec 00:21-00:35):** second run on Silverstone at Night: the store read 110 after the weekend build (the
+player's own level), set to 0, read 0 through the race (AI very slow), put back to 110 at the menu, and the Grand Prix
+menu still showed 110. The store has the player's level once a Grand Prix has been loaded in the game session. Option
+fields: +0xb8/+0xbc lowest/highest (0/110), +0xc0 default 31. The slider takes its top level from +0xbc, for addons that
+raise it (not tested with one). Night with Dromodf's addon: our +0x29d check passed at Silverstone, floodlit.
 **Next up for 1.0.11 (decided 24 Dec):** a difficulty picker in the menu, default "your Grand Prix setting". No surprise
 difficulty. First step: read Roan's "Adjustable AI Difficulty mid session" addon (it turns on the game's own dynamic AI
 slider through the database) for the setting's name. Also test Night with Dromodf's "Night Lighting - All Tracks".

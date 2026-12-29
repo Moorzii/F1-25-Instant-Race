@@ -2443,11 +2443,12 @@ void on_flow_frame(double, void *) {
 // the weekend is built and put the player's own value back at the main menu (not when the session ends: a restarted
 // race has to keep the chosen level). All of it runs on the game's flow thread; the menu only sees g_ai_now.
 // The getter returns -1 when no level is chosen (the store then uses the option's default at +0xc0). That is the normal
-// answer at the main menu, where no Grand Prix is loaded (ai1, 28 Dec), so -1 is a value to put back like any other.
+// answer at the main menu until a Grand Prix has been loaded in this game session (ai1, 28 Dec), so -1 is a value to put back like any other.
 bool g_ai_changed = false;              // our level is in the store
 int g_ai_saved_index = -1;              // what was there before (can be -1: nothing chosen)
 std::atomic<bool> g_ai_found{false};    // the option exists: show the slider
 std::atomic<int> g_ai_now{-1};          // the player's own level when the store has one, else -1
+std::atomic<int> g_ai_max{110};         // the option's own top level (+0xbc); an addon can raise it
 
 bool ai_code_ptr(const void *p) {
     auto a = reinterpret_cast<uintptr_t>(p);
@@ -2509,7 +2510,7 @@ void *find_ai_difficulty_option() {
     }
     return nullptr;
 }
-// Diagnostic: the level in the store and the option's own numbers (+0xb8..+0xc8: count/range, default at +0xc0).
+// Diagnostic: the level in the store and the option's own numbers (+0xb8..+0xc8: lowest and highest level at +0xb8/+0xbc, default at +0xc0).
 void log_ai_difficulty(const char *when) {
     auto *o = static_cast<uint8_t *>(find_ai_difficulty_option());
     if (!o || !swofty::mem::readable(o + 0xb0, 0x20)) { ilog("[instant-race] AI difficulty %s: not readable", when); return; }
@@ -2545,6 +2546,8 @@ void ai_menu_tick() {
     static int told = -2;
     if (level != told) { told = level; log_ai_difficulty("at the menu"); }
     g_ai_now.store(level);
+    int32_t top = 0;
+    if (opt && rd(static_cast<uint8_t *>(opt), 0xbc, top) && top >= 100 && top <= 200) g_ai_max.store(top);
     g_ai_found.store(opt != nullptr);
 }
 
@@ -2871,9 +2874,8 @@ void on_paint_overlay(swofty::overlay::Paint *paint, void *) {
         if (g_cfg.ai_custom) std::snprintf(ai_fmt, sizeof(ai_fmt), "%%.0f");
         else if (ai_now >= 0) std::snprintf(ai_fmt, sizeof(ai_fmt), "%%.0f (your setting)");
         else std::snprintf(ai_fmt, sizeof(ai_fmt), "Your setting");
-        // 110 is the game's own top level; an addon that raises it shows here as a higher setting.
         if (ui::slider(u, {body.x + half_w + gap, y, half_w, slider_h}, "AI Difficulty", g_cfg.ai_difficulty, 0.0f,
-                       std::max(110.0f, float(ai_now)), ai_fmt)) {
+                       float(std::max(g_ai_max.load(), ai_now)), ai_fmt)) {
             g_cfg.ai_difficulty = std::round(g_cfg.ai_difficulty);
             g_cfg.ai_custom = true;
         }
