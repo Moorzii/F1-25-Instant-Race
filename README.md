@@ -19,7 +19,8 @@ Any season you have installed appears in the era list automatically: Swofty's se
 Needs Swofty Launcher 1.10.29 or newer: Instant Race uses only the launcher's own bindings.
 
 ## Known limitations
-- **AI difficulty comes from your normal Grand Prix setting** (Grand Prix > Settings > Difficulty). The mod doesn't change it yet.
+- **AI difficulty** follows your normal Grand Prix setting until you move the slider. The level you pick is only for that
+  Instant Race: your own setting comes back at the main menu.
 - **Instant Race needs one normal Grand Prix on your save first.** On a profile where the game has never set up a
   Grand Prix race itself (for example a new profile), Instant Race can't build a working race, so it stops and tells
   you: start one normal Grand Prix from the game's Grand Prix menu, get to the grid, then quit. Instant Race works from
@@ -31,6 +32,12 @@ Needs Swofty Launcher 1.10.29 or newer: Instant Race uses only the launcher's ow
 - Game updates can stop the mod working until it's updated.
 
 ## Changelog
+**1.0.11**
+- **AI difficulty slider:** set the AI level for the race in the Instant Race menu. Leave it alone to race at your own
+  Grand Prix difficulty; your own setting is put back when you return to the main menu.
+- **Night races on more tracks:** pick Night with an addon that adds floodlights, such as Night Lighting - All Tracks by
+  Dromodf, and those tracks now race at night too. Tracks without lights still use sunset.
+
 **1.0.10**
 - **F1 1990:** Swofty's F1 1990 season now shows up in the era list, with all 13 teams.
 
